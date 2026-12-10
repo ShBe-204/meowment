@@ -66,13 +66,13 @@ export function MeadowScene({ dim = false }: { dim?: boolean }) {
     <div className="meow-ambient pointer-events-none fixed inset-0 overflow-hidden bg-meadow" aria-hidden="true">
       {/* Landscape stage */}
       <div className="absolute left-1/2 top-1/2 hidden h-[max(100dvh,56.25vw)] w-[max(100vw,177.78dvh)] -translate-x-1/2 -translate-y-1/2 landscape:block">
-        <img src={wide.url} alt="" className="pixelated h-full w-full object-cover" fetchPriority="high" />
+        <img src={wide} alt="" className="pixelated h-full w-full object-cover" fetchPriority="high" />
         <Ripples style={{ left: "24%", top: "33%" }} />
         <Ripples style={{ left: "33%", top: "36%" }} />
       </div>
       {/* Portrait stage */}
       <div className="absolute left-1/2 top-1/2 hidden h-[max(100dvh,177.78vw)] w-[max(100vw,56.25dvh)] -translate-x-1/2 -translate-y-1/2 portrait:block">
-        <img src={tall.url} alt="" className="pixelated h-full w-full object-cover" fetchPriority="high" />
+        <img src={tall} alt="" className="pixelated h-full w-full object-cover" fetchPriority="high" />
         <Ripples style={{ left: "28%", top: "30%" }} />
         <Ripples style={{ left: "40%", top: "33%" }} />
       </div>
