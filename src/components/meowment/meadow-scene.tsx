@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 
-import wide from "@/assets/meadow-wide.webp.asset.json";
-import tall from "@/assets/meadow-tall.webp.asset.json";
+const wide = "/meadow-wide.webp";
+const tall = "/meadow-tall.webp";
 
 /*
  * Layer 1 of the meadow: artwork plus ambient motion only. It never takes clicks.
