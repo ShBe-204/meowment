@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { BookHeart, CalendarDays, Check, ChevronDown, Flower2, Link as LinkIcon, ListTodo, PenLine, Plus, RefreshCw, Settings, Sprout, UsersRound, X } from "lucide-react";
+import { BookHeart, CalendarDays, CalendarHeart, Check, ChevronDown, Flower2, Link as LinkIcon, ListTodo, PenLine, Plus, RefreshCw, Settings, Sprout, UsersRound, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -11,6 +11,7 @@ import { ActivityDetail, ActivityForm, whenLabel } from "./activity";
 import { AuthButtons } from "./auth-controls";
 import { Calendar } from "./calendar";
 import { MeadowCats } from "./meadow-cats";
+import { MeadowInfo, useGreeting } from "./meadow-info";
 import { MeadowScene } from "./meadow-scene";
 import { Albums, Friends, InvitePanel, Plans, PrivacyCopy, ProfileDetail, SettingsPanel } from "./panels";
 import { PixelCat } from "./pixel-cat";
@@ -68,6 +69,7 @@ export function Workspace({
   const unread = data.members.reduce((n, m) => n + (m.is_self ? 0 : m.unread), 0);
   const milestone = data.space.milestone_date;
   const milestoneDays = milestone ? daysUntil(milestone) : null;
+  const greeting = useGreeting(data.space.id);
 
   function go(next: View) {
     setView(next);
@@ -192,36 +194,55 @@ export function Workspace({
 
       <main id="meow-main" className="relative z-20">
         {view === "meadow" ? (
-          <section className={cn("pointer-events-none mx-auto grid max-w-5xl gap-2 px-2 sm:grid-cols-[minmax(0,1fr)_18rem]", demo ? "pt-24" : "pt-16")}>
-            <div className="paper-plain pointer-events-auto w-fit max-w-full self-start px-3 py-2">
-              <p className="eyebrow">a lovely day to be together</p>
-              <h1 className="text-xl leading-tight text-ink sm:text-2xl">Our little corner of the world.</h1>
-              <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{data.space.description || "The best moments start with a little idea."}</p>
-              {milestone && milestoneDays !== null && (
-                <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-md bg-accent px-2 py-0.5 font-pixel text-xs text-ink">
-                  <Flower2 size={13} />
-                  {milestoneDays > 0
-                    ? `${milestoneDays} ${milestoneDays === 1 ? "day" : "days"} until ${dateLabel(milestone, { month: "short", day: "numeric", year: "numeric" })}`
-                    : milestoneDays === 0
-                      ? "Today is your milestone day!"
-                      : `Milestone: ${dateLabel(milestone, { month: "short", day: "numeric", year: "numeric" })}`}
-                </p>
-              )}
-            </div>
-            <div className="pointer-events-auto grid grid-cols-2 gap-2 self-start sm:grid-cols-1">
-              <button className="paper-plain relative px-3 py-2 text-left transition hover:-translate-y-0.5" onClick={() => (upcoming ? openActivity(upcoming) : go("post"))}>
-                <p className="eyebrow">our next little adventure</p>
-                <p className="line-clamp-2 font-pixel text-base leading-tight text-ink">{upcoming?.title ?? "What shall we do together?"}</p>
-                <p className="text-xs text-muted-foreground">{upcoming ? whenLabel(upcoming) : "A lovely idea starts here"}</p>
-              </button>
-              <button className="paper-plain px-3 py-2 text-left transition hover:-translate-y-0.5" onClick={() => go("plans")}>
-                <p className="eyebrow">our meowdo list</p>
-                <p className="font-pixel text-base leading-tight text-ink">
-                  {openIdeas} little {openIdeas === 1 ? "possibility" : "possibilities"}
-                </p>
-                <p className="text-xs text-muted-foreground">{unread > 0 ? `${unread} new since your last visit` : "Tap a cat to say hello"}</p>
-              </button>
-            </div>
+          <section className={cn("pointer-events-none mx-auto flex max-w-5xl items-start gap-2 px-2", demo ? "pt-24" : "pt-16")}>
+            {greeting.phase !== "gone" && (
+              <div
+                className={cn(
+                  "paper-plain relative w-fit min-w-0 py-2 pl-3 pr-10 transition-opacity duration-500 motion-reduce:transition-none",
+                  greeting.phase === "fading" ? "opacity-0" : "pointer-events-auto opacity-100",
+                )}
+              >
+                <button className="btn btn-cream absolute right-1.5 top-1.5 p-1" aria-label="Close welcome message" onClick={greeting.dismiss}>
+                  <X size={14} />
+                </button>
+                <p className="eyebrow">a lovely day to be together</p>
+                <h1 className="text-xl leading-tight text-ink sm:text-2xl">Our little corner of the world.</h1>
+                <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{data.space.description || "The best moments start with a little idea."}</p>
+                {milestone && milestoneDays !== null && (
+                  <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-md bg-accent px-2 py-0.5 font-pixel text-xs text-ink">
+                    <Flower2 size={13} />
+                    {milestoneDays > 0
+                      ? `${milestoneDays} ${milestoneDays === 1 ? "day" : "days"} until your special day, ${dateLabel(milestone, { month: "short", day: "numeric", year: "numeric" })}`
+                      : milestoneDays === 0
+                        ? "Your special day is here! ♡"
+                        : `Special date: ${dateLabel(milestone, { month: "short", day: "numeric", year: "numeric" })}`}
+                  </p>
+                )}
+              </div>
+            )}
+            <MeadowInfo
+              cards={[
+                {
+                  id: "next",
+                  label: "Our next little adventure",
+                  icon: CalendarHeart,
+                  eyebrow: "our next little adventure",
+                  title: upcoming?.title ?? "What shall we do together?",
+                  note: upcoming ? whenLabel(upcoming) : "A lovely idea starts here",
+                  onSelect: () => (upcoming ? openActivity(upcoming) : go("post")),
+                },
+                {
+                  id: "meowdo",
+                  label: unread > 0 ? `Our Meowdo list, ${unread} new` : "Our Meowdo list",
+                  icon: ListTodo,
+                  badge: unread,
+                  eyebrow: "our meowdo list",
+                  title: `${openIdeas} little ${openIdeas === 1 ? "possibility" : "possibilities"}`,
+                  note: unread > 0 ? `${unread} new since your last visit` : "Tap a cat to say hello",
+                  onSelect: () => go("plans"),
+                },
+              ]}
+            />
           </section>
         ) : (
           <section

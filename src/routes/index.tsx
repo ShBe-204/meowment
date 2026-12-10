@@ -23,9 +23,9 @@ export const Route = createFileRoute("/")({
 });
 
 const FEATURES = [
-  { icon: Sprout, title: "Your Meadow", text: "A private little world where every friend is a pixel-art cat wandering the grass." },
-  { icon: ListTodo, title: "Your Meowdo", text: "A shared list of ideas. Suggest something, pick a day, tick it off together." },
-  { icon: CalendarDays, title: "Your days", text: "A cozy calendar that fills itself in from your plans, cat stickers and all." },
+  { icon: Sprout, title: "Your Meadow", text: "A private little world to call your own, shared with your favorite people and their adorable cat companions." },
+  { icon: ListTodo, title: "Your Meowdo", text: "A shared list of little adventures, where everyone's ideas can turn into plans and plans can turn into memories." },
+  { icon: CalendarDays, title: "Your Calendar", text: "A shared calendar filled with little things to look forward to, each marked by the cat who dreamed it up." },
 ];
 
 function Landing() {
@@ -93,9 +93,9 @@ function Landing() {
             <PixelCat type="orange" size={190} cowboy animate />
             <div className="paper-plain relative mt-4 -rotate-2 px-4 pb-3 pt-4 text-center">
               <span className="tape" />
-              <p className="eyebrow">on our meowdo</p>
-              <p className="font-pixel text-xl leading-tight text-ink">A picnic with no reason.</p>
-              <p className="text-xs text-muted-foreground">Just because we can.</p>
+              <p className="eyebrow">on our meowdo list</p>
+              <p className="font-pixel text-xl leading-tight text-ink">Have a picnic together.</p>
+              <p className="text-xs text-muted-foreground">No special occasion needed. ♡</p>
             </div>
           </div>
         </section>

@@ -39,3 +39,4 @@ use the editor.
 - Cat sprites are character maps in `pixel-cat.tsx`; add poses or breeds there instead of adding image files.
 - Date-only values stay `YYYY-MM-DD` strings end to end and are formatted in UTC (`src/lib/meowment/format.ts`). Why: avoids timezone day shifts.
 - Client validation in `src/lib/meowment/validation.ts` mirrors the database rules; change both together.
+- On the meadow view, summary cards stay collapsed behind round buttons (`meadow-info.tsx`) and the greeting shows once per space visit; nothing permanent may cover the artwork. Why: the owner wants the meadow visible.

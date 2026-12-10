@@ -112,13 +112,14 @@ export function Empty({ title, children, action }: { title: string; children?: R
   );
 }
 
-export function FieldLabel({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+export function FieldLabel({ label, hint, help, children }: { label: string; hint?: string; help?: string; children: ReactNode }) {
   return (
     <label className="block text-sm font-bold text-ink">
       <span className="mb-1 flex items-baseline justify-between gap-2">
         <span>{label}</span>
         {hint && <span className="text-xs font-semibold text-muted-foreground">{hint}</span>}
       </span>
+      {help && <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">{help}</span>}
       {children}
     </label>
   );

@@ -454,7 +454,7 @@ export function SettingsPanel({
           <FieldLabel label="Description" hint="optional">
             <textarea className="field" value={description} rows={2} maxLength={500} onChange={(e) => setDescription(e.target.value)} />
           </FieldLabel>
-          <FieldLabel label="Milestone date" hint="optional">
+          <FieldLabel label="A special date" hint="optional" help="A graduation, anniversary, or any day you're looking forward to together.">
             <input className="field" type="date" min="1900-01-01" max="2200-12-31" value={milestone} onChange={(e) => setMilestone(e.target.value)} />
           </FieldLabel>
           <button className="btn btn-primary" disabled={busy}>

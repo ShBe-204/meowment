@@ -48,7 +48,7 @@ export function CreateSpaceForm({ onCreated }: { onCreated: (spaceId: string) =>
       <FieldLabel label="A few words about your people" hint="optional">
         <textarea className="field" value={description} onChange={(e) => setDescription(e.target.value)} rows={2} maxLength={500} placeholder="A little more time together." />
       </FieldLabel>
-      <FieldLabel label="A milestone date" hint="optional">
+      <FieldLabel label="A special date" hint="optional" help="A graduation, anniversary, or any day you're looking forward to together.">
         <input className="field" type="date" min="1900-01-01" max="2200-12-31" value={milestone} onChange={(e) => setMilestone(e.target.value)} />
       </FieldLabel>
       <Divider>and a little about you</Divider>
