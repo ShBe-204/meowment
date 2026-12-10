@@ -64,9 +64,9 @@ function Landing() {
             </h1>
             <p className="mt-1 font-hand text-3xl leading-none text-ink sm:text-4xl">Little paws, big moments.</p>
             <p className="mt-4 max-w-prose text-base text-ink">
-              Meowment is a little shared world for a group of friends. Everyone picks a pixel-art cat, drops ideas onto
-              the group’s <strong>Meowdo</strong> list, finds a day on the calendar, and keeps the memories you make
-              together.
+              Meowment is a little shared world for you and your favorite people, where you can create a cozy corner
+              of your own to dream up adventures, make plans together, and turn ordinary days into memories worth
+              keeping.
             </p>
             <div className="mt-5 space-y-3">
               {session ? (
