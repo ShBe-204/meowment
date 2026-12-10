@@ -1,29 +1,42 @@
-# Welcome to your Lovable project
+# Meowment
 
-This project was built with [Lovable](https://lovable.dev).
+**Little paws, big moments.** A cozy shared activity planner: friends create private spaces, appear as pixel-art cats in a meadow, collect ideas on a shared Meowdo list, and schedule them on a calendar.
 
-## Build with Lovable
+## Stack
 
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
+- TanStack Start (React 19, TypeScript, file-based routes in `src/routes`), Tailwind CSS v4 (`src/styles.css`).
+- PostgreSQL on Lovable Cloud with row-level security; migrations in `drizzle/migrations/`.
+- Lovable Auth for accounts (Google, email + password, email code; password reset on the hosted sign-in page).
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
+## Routes
 
-## Development
+| Path | What it is |
+| --- | --- |
+| `/` | Landing page |
+| `/signin` | Sign in / create account, and sign-in errors |
+| `/app` | The private meadow (signed-in only) |
+| `/join?invite=…` | Invitation onboarding; the key survives sign-in |
+| `/demo` | Fictional demo, kept in page memory, never touches the database |
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+## Data model
 
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
-```
+`spaces`, `space_members` (one cat profile per person per space), `invitations` (hashed keys, 7-day expiry, revocable), `activities`, `activity_links`, `user_settings` (last opened space).
 
-## Built with
+Security model:
 
-- TanStack Start
-- TypeScript
-- React
-- Tailwind CSS
+- Tables grant `SELECT` only to signed-in users, filtered by RLS to spaces they belong to. Signed-out callers have no access.
+- Every write is a `SECURITY DEFINER` function that checks the caller: `create_space`, `update_space`, `delete_space`, `create_invitation`, `revoke_invitation`, `inspect_invitation`, `join_space`, `update_profile`, `remove_member`, `create_activity`, `update_activity`, `delete_activity`, `mark_space_seen`, `select_space`, `delete_my_data`; reads use `get_session` and `get_space`.
+- Rules: only the owner manages the space, invitations and other members; the owner cannot leave without deleting the space; an activity's author or the owner edits or deletes it, other members may only change status and scheduling; edits carry a version number so two people cannot overwrite each other.
+
+## Environment variables
+
+Set automatically by Lovable (`.env`, public values only): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_PROJECT_ID`, plus the Lovable Auth entries. No secret keys are used in browser code.
+
+## Tests
+
+`bunx vitest run` covers the activity, profile, invitation and permission rules in `src/test/meowment-rules.test.ts`.
+
+## Source layout
+
+- `src/lib/meowment/` – types, validation, date helpers, database calls (`api.ts`), demo data.
+- `src/components/meowment/` – `meadow-scene` (artwork + ambient motion), `meadow-cats` (member cats), `pixel-cat` (sprites), `workspace` (navigation + panels), forms and panels.

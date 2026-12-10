@@ -1,0 +1,86 @@
+[
+ {
+  "capability": "code",
+  "source": "Next.js/vinext app (components/, lib/)",
+  "outcome": "rebuilt on TanStack Start with the same sections and rules",
+  "status": "verified",
+  "next_action": "none"
+ },
+ {
+  "capability": "schema",
+  "source": "drizzle/0000_meowment.sql (Cloudflare D1/SQLite)",
+  "outcome": "PostgreSQL schema in Lovable Cloud (drizzle/migrations/0000_meowment_schema.sql)",
+  "status": "verified",
+  "next_action": "none"
+ },
+ {
+  "capability": "records",
+  "source": "none exported; user states no production data",
+  "outcome": "fresh database",
+  "status": "accepted",
+  "next_action": "none"
+ },
+ {
+  "capability": "auth identities",
+  "source": "ChatGPT Sites trusted header oai-authenticated-user-id",
+  "outcome": "replaced by Lovable Auth accounts (Google, email + password, email code)",
+  "status": "partly verified",
+  "next_action": "user signs up with Google and with email on the preview (hosted pages cannot be driven from the sandbox)"
+ },
+ {
+  "capability": "authorization",
+  "source": "lib/server/service.ts member/owner checks",
+  "outcome": "row-level security plus checked database functions",
+  "status": "verified",
+  "next_action": "none"
+ },
+ {
+  "capability": "uploaded file bytes",
+  "source": "none",
+  "outcome": "not applicable",
+  "status": "accepted",
+  "next_action": "none"
+ },
+ {
+  "capability": "external providers",
+  "source": "none",
+  "outcome": "not applicable",
+  "status": "accepted",
+  "next_action": "none"
+ },
+ {
+  "capability": "public endpoints",
+  "source": "/api/[...path] JSON API",
+  "outcome": "replaced by database functions called by the signed-in app; no public endpoint kept",
+  "status": "migrated",
+  "next_action": "none"
+ },
+ {
+  "capability": "callbacks, webhooks, schedules",
+  "source": "none",
+  "outcome": "not applicable",
+  "status": "accepted",
+  "next_action": "none"
+ },
+ {
+  "capability": "secrets",
+  "source": "none user-owned (Sites runtime variables only)",
+  "outcome": "not needed",
+  "status": "accepted",
+  "next_action": "none"
+ },
+ {
+  "capability": "cutover",
+  "source": "ChatGPT Sites hosting",
+  "outcome": "publish from Lovable",
+  "status": "pending",
+  "next_action": "user publishes"
+ },
+ {
+  "capability": "verification",
+  "source": "tests/backend.test.mjs",
+  "outcome": "vitest rule tests + database and browser checks",
+  "status": "done except real Google/email sign-up",
+  "next_action": "user tries sign-up on the preview"
+ }
+]

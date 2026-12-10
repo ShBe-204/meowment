@@ -28,3 +28,14 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Meowment architecture
+
+- All private data access goes through `SECURITY DEFINER` database functions (`src/lib/meowment/api.ts` wraps them); tables grant `SELECT` only, behind member-scoped RLS. Why: one checked place for ownership, invitation and versioning rules; add a new write as a new function, never as a table grant.
+- Functions raise friendly sentences with the default `P0001` code; `api.ts` shows those and hides every other error. Why: database messages are the user-facing copy.
+- Sign-in is Lovable Auth (`lovable.auth`); never call `supabase.auth`. User ids are plain uuids with no foreign key to `auth.users`.
+- `/demo` keeps its state in component memory and must never import `api.ts`. Why: the public demo stays isolated from real spaces.
+- The meadow has three layers: `MeadowScene` (art and ambient motion, no pointer events), `MeadowCats` (one cat per real member), then navigation and panels. Keep them separate components.
+- Cat sprites are character maps in `pixel-cat.tsx`; add poses or breeds there instead of adding image files.
+- Date-only values stay `YYYY-MM-DD` strings end to end and are formatted in UTC (`src/lib/meowment/format.ts`). Why: avoids timezone day shifts.
+- Client validation in `src/lib/meowment/validation.ts` mirrors the database rules; change both together.

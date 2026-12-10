@@ -1,0 +1,3 @@
+REVOKE ALL ON public.spaces, public.user_settings, public.space_members, public.invitations, public.activities, public.activity_links FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.spaces, public.user_settings, public.space_members, public.activities, public.activity_links TO authenticated;
+GRANT SELECT (id, space_id, created_at, expires_at, revoked_at) ON public.invitations TO authenticated;
