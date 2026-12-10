@@ -1,128 +1,159 @@
-# Deploying Meowment independently
+# Independent deployment
 
-This describes the app as it is today and what has to change to run it outside Lovable. Steps marked **(untested)** have not been tried from this project.
+## Architecture and prerequisites
 
-## 1. Technology stack
+Meowment now builds as a static React/Vite SPA connected directly to your Supabase project. Existing pages and UI remain; TanStack Router replaces the TanStack Start server runtime. No Pages Functions, Worker, SSR server, service-role credential or Lovable runtime is needed. Static route metadata is client-rendered; social crawlers that do not run JavaScript see the base `index.html` metadata.
 
-- **Framework:** TanStack Start 1.x (React 19, TypeScript, server-side rendering, file-based routes) built with Vite 8.
-- **Styling:** Tailwind CSS v4 (`src/styles.css`), shadcn/ui primitives, lucide icons.
-- **Data fetching:** TanStack Query + `@supabase/supabase-js` calling PostgreSQL functions (RPC).
-- **Database:** PostgreSQL with row-level security (Supabase-compatible).
-- **Sign-in:** Lovable Auth (`@lovable.dev/lovable-auth-js`), a hosted identity provider.
-- **Server build target:** Cloudflare Workers (via Nitro, configured inside `@lovable.dev/vite-tanstack-config`).
-- **Package manager / tests:** Bun, Vitest.
+Requirements: Node 22.12+ (use Node 22 LTS), npm, a Supabase project, and a Cloudflare Pages project. This implementation does not deploy or modify your hosted database.
 
-## 2. Directory structure
+## Environment
+
+| Variable | Required | Location |
+| --- | --- | --- |
+| `VITE_SUPABASE_URL` | Yes | Local `.env.local` / Pages build environment; own Supabase project URL |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Yes | Public `sb_publishable_...` key; legacy anon JWT also accepted |
+| `VITE_AUTH_GOOGLE_ENABLED` | No, defaults off | `true` only after Google provider is configured |
+| `DATABASE_URL` | No | Only an optional operator-side Drizzle connection; never a Vite or Pages variable |
+
+No runtime server secrets are required. Never use `sb_secret_...`, service-role JWTs, SMTP credentials, database passwords or external AI keys in `VITE_*`. Client validation rejects privileged key types, but anything in frontend build variables can enter a bundle: check before building. The app does not use `SUPABASE_*` server variables, Supabase project ID variables, `LOVABLE_*`, `VITE_LOVABLE_*` or `LOVABLE_DB_MIGRATION_URL`.
+
+`.env` was tracked before this migration. Its inspected current contents were a public Supabase URL and publishable key, not a secret. It has been removed from the index while retained locally. `.env`, `.env.*` (except `.env.example`), and `.dev.vars` are ignored. Git history is not rewritten. If a historical/private credential is discovered, rotate it in its provider dashboard; removing a file does not revoke a leaked key.
+
+Copy `.env.example` to `.env.local` and set public values. Vite loads these at build time; changing them requires rebuilding. Configure production and preview environments separately, preferably using a test Supabase project for previews.
+
+## Supabase dashboard actions
+
+1. In Project Settings / API, copy the project URL and public publishable key into local/build configuration. Do not share secret keys.
+2. Enable the Email provider and password sign-up. Enable email confirmation. Configure a minimum password length of at least 8 (the registration/update UI also requires 8). Leave anonymous sign-ins disabled.
+3. Authentication / URL Configuration: set Site URL to the final HTTPS app origin. Add redirect patterns scoped to the sign-in route: `https://YOUR_DOMAIN/signin**`, `https://YOUR_PROJECT.pages.dev/signin**`, `http://localhost:8080/signin**`, and, if previewing locally, `http://localhost:4173/signin**`. These allow the app's `mode` and invitation `next` query parameters. Add only trusted preview origins; do not allow all `pages.dev` sites.
+4. Keep confirmation and recovery email templates using Supabase's `{{ .ConfirmationURL }}` so the requested redirect and verification token are preserved. Recovery must return to `/signin?mode=reset&next=...`, not directly to `/app`. Confirmation returns to `/signin?mode=login&next=...`. The browser SDK consumes callback tokens and restores the session; tokens are never passed to application RPC arguments.
+5. Configure custom SMTP for delivery to real users, sender verification and appropriate rate limits. Supabase's default email service has restrictions and is suitable only for limited testing. Test delivery, expired links, confirmation resend and password recovery before release.
+6. Optional Google: create a Google OAuth Web client; set its authorized redirect URI to `https://YOUR_PROJECT_REF.supabase.co/auth/v1/callback`. Store its client ID/secret in Supabase's Google provider settings, enable the provider, and build with `VITE_AUTH_GOOGLE_ENABLED=true`. Credentials never belong in the frontend.
+
+See [Supabase redirect configuration](https://supabase.com/docs/guides/auth/redirect-urls) and [password authentication](https://supabase.com/docs/guides/auth/passwords).
+
+## Database requirements and findings
+
+Already applied by the owner, in this order:
+
+1. `drizzle/migrations/0000_meowment_schema.sql`: six tables, validation helpers, RLS, RPCs and execute grants.
+2. `drizzle/migrations/0001_meowment_tighten_grants.sql`: revokes default table privileges and restores read-only/column-specific access.
+
+**No additional migration is required by this code change. Do not rerun the initial CREATE TABLE scripts on your existing database.** For a genuinely empty test project only, manually run these two SQL files in order in the SQL editor. Do not run `drizzle-kit push` or generate replacement schema from `schema.ts`: it does not encode the complete policies/functions. Any later change must use a reviewed additive versioned migration. No SQL was executed against the live project during implementation.
+
+Source review confirms that the client RPC names and parameters match these migrations. `meow_uid()` derives the caller from `auth.uid()`; `meow_member()` checks membership/ownership inside SECURITY DEFINER functions with fixed search paths. Direct SELECT policies restrict spaces, members, activities and links to memberships; user settings to self; invitations to owners. Invitation token hashes are not granted to clients. No client table writes are granted. Activity updates enforce author/owner permissions, limit other members to planning fields, and check versions. Membership helper functions prevent recursive RLS checks. User IDs are plain UUIDs, so Supabase Auth works without an `auth.users` foreign key.
+
+These findings concern checked-in SQL, not verified live policies. Manually confirm RLS and grants in the destination project. Keep the public schema non-writable by untrusted roles. New users cannot inherit old Lovable UUIDs; any historical records require a separately reviewed identity/data migration. Account deletion in Supabase dashboard should be preceded by application data cleanup to avoid orphaned UUID records.
+
+No buckets, file uploads, edge functions, webhooks or scheduled jobs exist in the MVP. Do not create a public bucket for future private albums; implement member-scoped Storage policies when uploads are introduced.
+
+## Cloudflare Pages
+
+1. Locally run `npm ci`, `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build`.
+2. When ready to publish, create a Pages project connected to GitHub. Select the intended branch explicitly (`setup/independent-deployment` for this work); connecting/enabling builds can publish, so this is a manual release step.
+3. Build root: repository root. Build command: `npm run build`. Output directory: `dist`. Set `NODE_VERSION=22` and the public build variables above. Use the npm lockfile for reproducible installation.
+4. Deploy through the dashboard only after reviewing the changes and completing Supabase setup. Add your custom domain, then update Supabase Site URL and redirect allowlist.
+5. Verify direct navigation and refresh at `/app`, `/signin`, `/join?invite=...` and `/demo`.
+
+`public/_redirects` supplies the SPA fallback (`/* /index.html 200`); `_headers` supplies no-referrer, MIME-sniffing and frame protections. Vite copies both into `dist/`. Artwork is local (`public/meadow-wide.png`, `public/meadow-tall.png`); there are no Lovable asset URLs. Do not add a top-level `404.html` that changes Pages SPA behavior. See [Pages SPA serving behavior](https://developers.cloudflare.com/pages/configuration/serving-pages/). Cloudflare currently promotes Workers for new projects, but Pages can serve this static output without a Worker.
+
+## Local and release verification
+
+Local commands: `npm run dev` (8080), `npm run preview` (4173, after build). Windows PowerShell with script restrictions can use `npm.cmd`.
+
+Automated tests use mocked sessions and local business rules, not production credentials. TypeScript and build verification do not establish that hosted Auth, SMTP or RLS are configured correctly. Before public release, manually verify with two test accounts and separate browser profiles:
+
+- Register, confirm email, log in/out, refresh `/app`, and confirm a signed-out `/app` returns to sign-in.
+- Resend confirmation; request password reset; follow valid and expired links. Ensure recovery shows the new-password form even though a session is established. Verify old password rejection after update.
+- Follow an invitation while signed out, register/confirm and return to that same invitation. Create/join spaces and choose cat profiles.
+- Create/edit/delete activities, plan as a non-author, use the calendar and edit profiles. Verify optimistic version conflicts remain friendly.
+- Confirm an unrelated account cannot read or mutate another space by calling RPCs directly, cannot SELECT its rows, cannot write tables directly, and cannot list invitation hashes. Verify owner-only actions, expired/revoked invitations, removal and leaving.
+- Sign out or switch accounts in another tab; ensure previous private data disappears and guards rerun. Refresh all routes on Pages.
+- Verify the demo makes no application data requests and resets on reload; compare meadow/landing artwork with the MVP.
+
+Retained `.lovable/project.json` and `.lovable/migrate-external-project/ledger.json` are historical metadata only. No runtime/build tooling reads them. Do not treat their old verification statuses as results for this migration.
+
+## Local verification record
+
+- TypeScript and the static production build passed during implementation.
+- 23 Vitest tests passed, including the existing rules, session restoration/logout, private route guards, recovery routing, invitation return URLs, public-key validation and auth forms. Auth services are mocked in these tests.
+- ESLint passed with 0 errors and 10 existing Fast Refresh export warnings. Formatting is a separate Prettier command to avoid reformatting the established UI; new implementation files were formatted.
+- Local production-preview HTTP smoke checks returned 200 for `/`, `/app`, `/signin?mode=reset`, `/join?...`, `/demo`, and both meadow PNGs. This is route/asset serving verification, not a full browser visual comparison or a Pages deployment.
+- No Lovable or TanStack Start references remain in runtime source, package manifests/lockfile or build configuration. Historical documentation/metadata is retained.
+- Five historical `.env` versions were classified without displaying values: public URLs, identifiers and publishable keys only. This is not a guarantee about secrets outside those inspected files/history.
+- npm reported four moderate advisories in the retained development-only Drizzle tooling chain (`drizzle-kit` -> `@esbuild-kit/esm-loader` -> `@esbuild-kit/core-utils` -> old `esbuild`). They concern the old esbuild development server, not the static deployed bundle. Avoid exposing Drizzle tooling servers; review the tooling upgrade separately. No forced dependency upgrade was applied.
+- npm 10 crashed on the inherited optional peer graph. `.npmrc` selects its legacy peer resolver; the required Testing Library DOM peer is explicitly installed. `package-lock.json` replaces the stale Bun lock/config so Pages uses npm reproducibly.
+- Live Supabase Auth, SMTP, data operations and RLS were not tested; no SQL, deployment, push or credential rotation was performed. Complete the dashboard and two-account release checks above before publishing.
+
+## File inventory for this implementation
+
+Created:
 
 ```text
-drizzle/migrations/        SQL migrations (schema, RLS, functions, grants)
-drizzle/schema.ts          Drizzle description of the tables
-public/                    favicon.svg, auth-logo-512.png, robots.txt
-src/routes/                Pages: index, signin, app, join, demo, api/auth.$
-src/components/meowment/   Meadow scene, cats, workspace, panels, forms
-src/components/ui/         shadcn/ui primitives
-src/lib/meowment/          types, validation, formatting, rules, api.ts (database calls), demo data
-src/integrations/auth/     Lovable Auth client/server setup
-src/integrations/supabase/ Database client and auth glue (generated)
-src/assets/                Pointers to the two meadow background images
-src/test/                  Vitest tests
+.env.example
+.npmrc
+index.html
+package-lock.json
+public/_headers
+public/_redirects
+src/integrations/auth/session.ts
+src/main.tsx
+src/test/auth-form.test.tsx
+src/test/auth.test.ts
+src/vite-env.d.ts
 ```
 
-## 3. Local development and production build
+Modified:
 
-```bash
-bun install
-bun run dev        # development server
-bun run test       # rule tests
-bun run build      # production build
-bun run preview    # serve the production build locally
+```text
+.gitignore
+AGENTS.md
+DEPLOYMENT.md
+README.md
+drizzle.config.ts
+eslint.config.js
+package.json
+src/components/meowment/auth-controls.tsx
+src/components/meowment/panels.tsx
+src/integrations/supabase/client.ts
+src/routeTree.gen.ts
+src/router.tsx
+src/routes/README.md
+src/routes/__root.tsx
+src/routes/index.tsx
+src/routes/join.tsx
+src/routes/signin.tsx
+src/test/app-routing.test.tsx
+supabase/config.toml
+vite.config.ts
 ```
 
-## 4. Environment variables
+Removed:
 
-All current values are public identifiers; the app uses no secret keys.
+```text
+.env
+bun.lock
+bunfig.toml
+src/integrations/auth/auth-client.ts
+src/integrations/auth/auth.server.ts
+src/integrations/auth/setup.ts
+src/integrations/lovable-client.ts
+src/integrations/lovable.server.ts
+src/integrations/supabase/auth-attacher.ts
+src/integrations/supabase/auth-factory.server.ts
+src/integrations/supabase/auth-factory.ts
+src/integrations/supabase/auth-middleware.ts
+src/integrations/supabase/client.server.ts
+src/integrations/supabase/cloud-audience.ts
+src/integrations/supabase/cron-auth.ts
+src/integrations/supabase/previewAuthStorage.ts
+src/integrations/supabase/realtime-auth.ts
+src/lib/error-capture.ts
+src/lib/error-page.ts
+src/lib/lovable-error-reporting.ts
+src/routes/api/auth.$.ts
+src/server.ts
+src/start.ts
+```
 
-| Variable | Purpose |
-| --- | --- |
-| `VITE_SUPABASE_URL`, `SUPABASE_URL` | Database API URL |
-| `VITE_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_PUBLISHABLE_KEY` | Public (anon) API key |
-| `VITE_SUPABASE_PROJECT_ID`, `SUPABASE_PROJECT_ID` | Project reference |
-| `VITE_LOVABLE_AUTH_TENANT_ID`, `LOVABLE_AUTH_TENANT_ID` | Lovable Auth tenant (Lovable only) |
-| `VITE_LOVABLE_AUTH_CLIENT_ID`, `LOVABLE_AUTH_CLIENT_ID` | Lovable Auth client (Lovable only) |
-
-`VITE_*` values are compiled into the browser bundle at build time; the unprefixed ones are read by the server at runtime. The app never uses a service-role key.
-
-## 5. Current backend
-
-The backend is **Lovable Cloud** (a Supabase-compatible PostgreSQL instance managed by Lovable), not a Supabase project in your own account. Its database password and service-role key are not available, so an independent deployment needs a new database. There is no production data to move.
-
-## 6. Recreating the database in your own Supabase project
-
-Everything is in two files, to be run in order:
-
-1. `drizzle/migrations/0000_meowment_schema.sql` — tables (`spaces`, `user_settings`, `space_members`, `invitations`, `activities`, `activity_links`), constraints, RLS policies, helper functions and every RPC (`get_session`, `get_space`, `mark_space_seen`, `create_space`, `select_space`, `update_space`, `delete_space`, `create_invitation`, `revoke_invitation`, `inspect_invitation`, `join_space`, `update_profile`, `remove_member`, `delete_my_data`, `create_activity`, `update_activity`, `delete_activity`).
-2. `drizzle/migrations/0001_meowment_tighten_grants.sql` — revokes write grants; tables are `SELECT`-only for signed-in users.
-
-There are no triggers, no edge functions, no scheduled jobs and no storage buckets.
-
-Steps:
-
-1. Create a Supabase project.
-2. Run both files in the SQL editor, or `psql "$DATABASE_URL" -f <file>` for each.
-3. Set the six `SUPABASE` variables above to the new project's URL, anon key and reference.
-
-The functions identify the caller with `auth.uid()` and store user ids as plain uuids, so they work unchanged with Supabase Auth.
-
-## 7. Sign-in outside Lovable
-
-Lovable Auth is tied to this Lovable project, and it is what lets the current database accept signed-in requests. Whether it can serve an app hosted elsewhere is not confirmed, so plan to replace it with Supabase Auth **(untested, requires code changes)**:
-
-Supabase and Google settings:
-
-1. Google Cloud Console → OAuth client (Web). Authorized redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback`. Authorized JavaScript origin: your site's URL.
-2. Supabase → Authentication → Providers: enable Google with that client id and secret; enable Email (password) if wanted.
-3. Supabase → Authentication → URL Configuration: Site URL `https://<your-domain>`; additional redirect URLs `https://<your-domain>/app`, `https://<your-domain>/join`, `https://<your-domain>/signin`, and `http://localhost:8080/**` for development.
-
-Code to replace:
-
-- `src/integrations/auth/*`, `src/integrations/lovable-client.ts`, `src/integrations/lovable.server.ts`, `src/routes/api/auth.$.ts` — remove.
-- `src/integrations/supabase/*` — replace with a plain `createClient(url, anonKey)`.
-- `src/routes/__root.tsx` (session loading and provider), `src/components/meowment/auth-controls.tsx`, `src/routes/signin.tsx`, the guards in `src/routes/app.tsx` and `src/routes/join.tsx`, and the account buttons in `src/components/meowment/panels.tsx` — switch to `supabase.auth` (`signInWithOAuth`, `signInWithPassword`, `signUp`, `signOut`, `onAuthStateChange`).
-
-Supabase keeps its session in the browser, so the simplest version checks sign-in on the client for `/app` and `/join`. Data stays protected either way: the database checks every request.
-
-## 8. Artwork and external assets
-
-- **Meadow backgrounds:** `src/assets/meadow-wide.webp.asset.json` and `meadow-tall.webp.asset.json` point to Lovable's asset storage (`/__l5e/assets-v1/...`), which only resolves on Lovable hosting. Download both files from `<your Lovable preview URL><url field in the json>`, save them in `public/`, and change the two imports in `src/components/meowment/meadow-scene.tsx` to those paths.
-- **Fonts:** Pixelify Sans, Caveat and Nunito load from Google Fonts (`src/routes/__root.tsx`).
-- **Cats, hearts, favicon:** drawn in code or stored in `public/`; no external dependency.
-
-## 9. Deploying on Cloudflare (untested)
-
-The build already targets Cloudflare Workers. After sections 6–8:
-
-1. `bun run build`.
-2. Deploy the generated worker output with Wrangler (`npx wrangler deploy`), pointing `wrangler.toml` at the server entry and static assets folder the build prints.
-3. Add the unprefixed `SUPABASE_*` variables as Worker variables; set the `VITE_*` ones in the build environment.
-
-If the Lovable build preset is removed (section 10), configure `@tanstack/react-start`, `@vitejs/plugin-react`, `@tailwindcss/vite`, `vite-tsconfig-paths` and Nitro with the `cloudflare-module` preset directly in `vite.config.ts`.
-
-## 10. Remaining Lovable-specific pieces
-
-| Piece | What to do |
-| --- | --- |
-| `@lovable.dev/lovable-auth-js`, `src/integrations/auth/` | Replace with Supabase Auth (section 7) |
-| `src/integrations/supabase/*` (generated glue) | Replace with a plain Supabase client |
-| `@lovable.dev/vite-tanstack-config` in `vite.config.ts` | Optional: replace with explicit plugins (section 9) |
-| `*.asset.json` image pointers | Move images into `public/` (section 8) |
-| `src/lib/lovable-error-reporting.ts`, `src/lib/error-capture.ts` | Optional: remove the reporting calls |
-| `drizzle.config.ts` (`LOVABLE_DB_MIGRATION_URL`), `supabase/config.toml` | Point at your own database or delete |
-| `.lovable/`, `AGENTS.md` | Editor metadata; safe to delete |
-
-## 11. Known limitations
-
-- Albums show completed activities; photo uploads are not built.
-- Updates from friends appear on refresh or when moving between sections, not live.
-- "Delete my Meowment data" removes spaces and profiles, not the sign-in account.
-- Meowgic is a reserved name only; no AI features exist.
-- No email notifications.
+The `.env` removal is from Git only; the local ignored file remains. `.lovable/`, existing SQL migrations, database types, artwork and cat sprites are retained. `src/routeTree.gen.ts` was regenerated by the router plugin.

@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 
-const wide = "/meadow-wide.webp";
-const tall = "/meadow-tall.webp";
+const wide = "/meadow-wide.png";
+const tall = "/meadow-tall.png";
 
 /*
  * Layer 1 of the meadow: artwork plus ambient motion only. It never takes clicks.

@@ -1,4 +1,3 @@
-import { AuthSessionProvider } from "@lovable.dev/lovable-auth-js";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -6,34 +5,11 @@ import {
   createRootRouteWithContext,
   useRouter,
   HeadContent,
-  Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { createServerFn } from "@tanstack/react-start";
-import { useEffect, type ReactNode } from "react";
 
-import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
-import { lovable } from "@/integrations/lovable-client";
-import { reportLovableError } from "../lib/lovable-error-reporting";
-
-// getClientSession, never getSession: this result is rendered into the page.
-const getClientSessionFn = createServerFn({ method: "GET" }).handler(async () => {
-  const { getRequest, setResponseHeader } = await import("@tanstack/react-start/server");
-  const { lovable: lovableServer } = await import("@/integrations/lovable.server");
-  setResponseHeader("Cache-Control", "private, no-store");
-  const request = getRequest();
-  return request ? lovableServer.auth.getClientSession({ request }) : null;
-});
-
-async function loadSession() {
-  try {
-    return await getClientSessionFn();
-  } catch (error) {
-    console.error("Failed to load the session", error);
-    return null;
-  }
-}
+import { getSession } from "@/integrations/auth/session";
 
 function NotFoundComponent() {
   return (
@@ -57,9 +33,6 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
-  useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -92,8 +65,7 @@ const DESCRIPTION =
   "A cozy little world for your friends. Plan activities, find a day, and make memories together.";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  headers: () => ({ "Cache-Control": "private, no-store" }),
-  beforeLoad: async () => ({ session: await loadSession() }),
+  beforeLoad: async () => ({ session: await getSession() }),
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -107,7 +79,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
-      { rel: "stylesheet", href: appCss },
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
@@ -117,36 +88,22 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
     ],
   }),
-  shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
   errorComponent: ErrorComponent,
 });
-
-function RootShell({ children }: { children: ReactNode }) {
-  return (
-    <html lang="en">
-      <head>
-        <HeadContent />
-      </head>
-      <body>
-        {children}
-        <Scripts />
-      </body>
-    </html>
-  );
-}
 
 function RootComponent() {
   const { queryClient, session } = Route.useRouteContext();
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthSessionProvider client={lovable.auth} session={session}>
+      <>
+        <HeadContent />
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-        <Outlet />
+        <Outlet key={session?.user.id ?? "signed-out"} />
         <Toaster position="top-center" />
-      </AuthSessionProvider>
+      </>
     </QueryClientProvider>
   );
 }

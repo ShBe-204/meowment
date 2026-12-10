@@ -1,8 +1,9 @@
+import { supabase } from "@/integrations/supabase/client";
 import { useRouter } from "@tanstack/react-router";
 import { BookHeart, Check, Copy, Link as LinkIcon, LogOut, UserRoundCog } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { lovable } from "@/integrations/lovable-client";
+import { useSession } from "@/integrations/auth/session";
 import { api } from "@/lib/meowment/api";
 import { dateLabel, monthLabel } from "@/lib/meowment/format";
 import { CATEGORIES, STATUSES, type Activity, type InvitationRow, type Member, type ProfileInput, type SpaceData } from "@/lib/meowment/types";
@@ -391,7 +392,7 @@ export function SettingsPanel({
   onRemoved: () => Promise<void>;
 }) {
   const router = useRouter();
-  const { data: session } = lovable.auth.useSession();
+  const { data: session } = useSession();
   const [name, setName] = useState(data.space.name);
   const [description, setDescription] = useState(data.space.description);
   const [milestone, setMilestone] = useState(data.space.milestone_date ?? "");
@@ -412,7 +413,8 @@ export function SettingsPanel({
     }
   }
   const signOut = () => {
-    void lovable.auth.signOut({ callbackURL: "/" }).then(async ({ error: failure }) => {
+    void action(async () => {
+      const { error: failure } = await supabase.auth.signOut();
       if (failure) {
         setError("Signing out didn’t finish. Please try again.");
         return;
@@ -504,7 +506,7 @@ export function SettingsPanel({
       <Divider>account &amp; membership</Divider>
       {session?.user && (
         <p className="text-sm text-muted-foreground">
-          Signed in as <strong className="text-ink [overflow-wrap:anywhere]">{session.user.name ?? session.user.email ?? "your account"}</strong>. Only you can see this.
+          Signed in as <strong className="text-ink [overflow-wrap:anywhere]">{session.user.email ?? "your account"}</strong>. Only you can see this.
         </p>
       )}
       <div className="flex flex-wrap gap-2">
@@ -515,8 +517,7 @@ export function SettingsPanel({
         <button
           className="btn btn-cream text-sm"
           onClick={() => {
-            const { error: failure } = lovable.auth.openAccount({ locale: "en" });
-            if (failure) setError("Your account page couldn’t be opened. Please try again.");
+            void router.navigate({ to: "/signin", search: { mode: "account" } });
           }}
         >
           <UserRoundCog size={16} />

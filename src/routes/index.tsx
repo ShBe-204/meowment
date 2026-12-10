@@ -5,7 +5,7 @@ import { AuthButtons } from "@/components/meowment/auth-controls";
 import { MeadowScene } from "@/components/meowment/meadow-scene";
 import { PixelCat } from "@/components/meowment/pixel-cat";
 import { HomeLink, PixelHeart, Wordmark } from "@/components/meowment/ui";
-import { lovable } from "@/integrations/lovable-client";
+import { useSession } from "@/integrations/auth/session";
 import { CAT_TYPES, HEARTS } from "@/lib/meowment/types";
 
 export const Route = createFileRoute("/")({
@@ -29,7 +29,7 @@ const FEATURES = [
 ];
 
 function Landing() {
-  const { data: session } = lovable.auth.useSession();
+  const { data: session } = useSession();
   return (
     <div className="relative min-h-dvh">
       <MeadowScene />

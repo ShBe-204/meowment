@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { AuthButtons } from "@/components/meowment/auth-controls";
 import { JoinSpaceForm } from "@/components/meowment/space-forms";
 import { WelcomeCard } from "@/components/meowment/welcome-card";
-import { lovable } from "@/integrations/lovable-client";
+import { useSession } from "@/integrations/auth/session";
 
 export const Route = createFileRoute("/join")({
   // The invitation key stays in the URL so it survives sign-in and account creation.
@@ -28,7 +28,7 @@ export const Route = createFileRoute("/join")({
 
 function Join() {
   const { invite } = Route.useSearch();
-  const { data: session } = lovable.auth.useSession();
+  const { data: session } = useSession();
   const navigate = useNavigate();
   const back = invite ? `/join?invite=${invite}` : "/join";
   return (
